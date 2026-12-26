@@ -102,7 +102,7 @@
 *CloseUI: *Quality
 
 *FoomaticRIPOption Resolution: enum CmdLine A 130
-*FoomaticRIPOptionSetting Resolution=600x600dpi: "-r600x600 "
+*FoomaticRIPOptionSetting Resolution=600x400dpi: "-r600x600 -g-sDEVICE=pgmraw "
 
 *OpenUI *PageSize/Page Size: PickOne
 *FoomaticRIPOption PageSize: enum CmdLine A

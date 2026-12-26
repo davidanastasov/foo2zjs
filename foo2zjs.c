@@ -88,7 +88,7 @@ int	Debug = 0;
 int	ResX = 1200;
 int	ResY = 600;
 int	Bpp = 1;
-int	FastRes = 0;	/* HP's fast 600 dpi mode: each dot sent as 2 bits, page labelled 600x400 */
+int	FastRes = 0;	/* HP's fast 600 dpi mode: each dot is 2 half dots, page labelled 600x400 */
 int	PaperCode = DMPAPER_LETTER;
 int	PageWidth = 1200 * 8.5;
 int	PageHeight = 600 * 11;
@@ -186,6 +186,11 @@ usage(void)
 "	    -sPAPERSIZE=letter -g10200x6600 -r1200x600 -sDEVICE=bitcmyk \\ \n"
 "	    -sOutputFile=- - < testpage.ps \\ \n"
 "	| foo2zjs -r1200x600 -g10200x6600 -p1 >testpage.zc\n"
+"\n"
+"   foo2zjs -z2 -r600x600 [options] <pgmraw-file >zjs-file\n"
+"\n"
+"	Convert Ghostscript pgmraw format to HP's fast 600 dpi mode, with\n"
+"	foo2zjs doing the halftoning.  For the HP LaserJet Pro P1102.\n"
 "\n"
 "Normal Options:\n"
 "-c                Force color mode if autodetect doesn't work\n"
@@ -1175,7 +1180,7 @@ pbm_page(unsigned char *buf, int w, int h, FILE *ofp)
     RealWidth = w;
     if (Model == MODEL_HP1020
 	|| Model == MODEL_HP_PRO || Model == MODEL_HP_PRO_CP)
-	w = (w + 127) & ~127;
+	w = FastRes ? (w + 255) & ~255 : (w + 127) & ~127;
 
     if (SaveToner)
     {
@@ -1227,20 +1232,6 @@ pbm_page(unsigned char *buf, int w, int h, FILE *ofp)
     Dots[3] = compute_image_dots(w, h, buf);
 
     *bitmaps = buf;
-    if (FastRes)
-    {
-	int	i, k, n = w / 8 * h;
-
-	*bitmaps = calloc(n, 2);
-	if (!*bitmaps)
-	    error(1, "Can't allocate page buffer\n");
-	for (i = 0; i < n; ++i)
-	    for (k = 0; k < 8; ++k)
-		if (buf[i] & (0x80 >> k))
-		    bitmaps[0][2*i + k/4] |= 0xc0 >> (k%4 * 2);
-	w *= 2;
-	RealWidth *= 2;
-    }
 
     debug(9, "w x h = %d x %d\n", w, h);
     jbg_enc_init(&se, w, h, 1, bitmaps, output_jbig, &chain);
@@ -1248,8 +1239,6 @@ pbm_page(unsigned char *buf, int w, int h, FILE *ofp)
 			JbgOptions[2], JbgOptions[3], JbgOptions[4]);
     jbg_enc_out(&se);
     jbg_enc_free(&se);
-    if (FastRes)
-	free(*bitmaps);
 
     write_page(&chain, NULL, NULL, NULL, ofp);
 
@@ -1330,6 +1319,56 @@ read_and_clip_image(unsigned char *buf,
 eof:
     free(rowbuf);
     return (EOF);
+}
+
+/*
+ * Halftone thresholds, one per half dot (2 per 600 dpi dot): black if the
+ * gray value is lower.  12 clustered dots on a (2,2),(6,0) lattice, which
+ * join into 45 degree lines at 141 lpi: horizontal lines would show as
+ * banding.  They grow in turn, for 231 gray levels.  Darkness follows
+ * (1 - gray)^0.64, close to what HP's driver prints.
+ */
+static const unsigned char HalfDots[12][24] =
+{
+    {240,255,255,233,209, 92, 32, 49,107,158,146,208,239,254,254,232,198, 90, 30, 50,108,159,147,200},
+    {226,255,255,218,190,165,153,115, 58, 16, 75,188,225,254,254,217,178,164,152,114, 57, 19, 78,180},
+    {120,169,157,206,238,253,252,231,197, 87,  4, 61,117,167,155,206,237,251,251,230,196, 86,  5, 63},
+    { 54, 27, 73,187,223,252,252,215,176,163,151,113, 56, 26, 72,186,223,251,250,214,175,162,150,112},
+    {204, 84, 14, 43,102,141,128,205,237,250,250,230,195, 85, 12, 41,100,140,127,194,236,249,248,229},
+    {184,166,154,116, 59, 24, 71,185,222,249,249,214,174,168,156,119, 62, 23, 69,173,221,248,247,213},
+    {238,254,253,231,207, 89, 11, 40, 99,139,126,209,239,255,255,233,199, 91,  9, 39, 98,138,125,198},
+    {224,253,253,216,188,160,148,110, 52, 31, 77,189,225,255,255,217,179,161,149,111, 53, 28, 74,177},
+    {103,142,129,202,235,245,245,228,193, 82, 18, 47,105,144,132,203,235,247,247,228,194, 83, 15, 44},
+    { 35, 20, 67,182,220,245,244,212,171,134,121, 93, 34, 22, 68,183,221,246,246,212,172,135,122, 95},
+    {202, 80,  7, 36, 96,136,123,201,234,242,241,227,191, 79,  8, 38, 97,137,124,192,234,244,243,227},
+    {181,145,133,106, 48,  3, 64,181,219,241,240,210,170,143,130,104, 45,  1, 66,171,219,243,242,211},
+};
+
+/*
+ * Read an 8 bit gray page and turn each dot into 2 half dots
+ */
+void
+read_gray_image(unsigned char *buf, int rawW, int w, int h, int bpl16,
+			FILE *ifp)
+{
+    unsigned char	*row;
+    int			x, y;
+
+    row = malloc(rawW);
+    if (!row)
+	error(1, "Can't allocate row buffer\n");
+    memset(buf, 0, bpl16 * h);
+    for (y = -UpperLeftY; y < h + LowerRightY; ++y)
+    {
+	if (fread(row, rawW, 1, ifp) != 1)
+	    error(1, "Premature EOF(pgm) on input stream\n");
+	if (y < 0 || y >= h)
+	    continue;
+	for (x = 0; x < w; ++x)
+	    if (row[UpperLeftX + x/2] < HalfDots[y % 12][x % 24])
+		buf[y*bpl16 + x/8] |= 0x80 >> (x & 7);
+    }
+    free(row);
 }
 
 int
@@ -1446,7 +1485,7 @@ pbm_header(FILE *ifp, int *p4eatenp, int *wp, int *hp)
 	if (c1 == EOF)
 	    return 0;
 	c2 = getc(ifp);
-	if (c1 != 'P' || c2 != '4')
+	if (c1 != 'P' || c2 != (FastRes ? '5' : '4'))
 	    error(1, "Not a pbmraw data stream\n");
     }
 
@@ -1454,6 +1493,8 @@ pbm_header(FILE *ifp, int *p4eatenp, int *wp, int *hp)
 
     *wp = getint(ifp);
     *hp = getint(ifp);
+    if (FastRes && getint(ifp) != 255)
+	error(1, "Not an 8 bit pgmraw data stream\n");
     skip_to_nl(ifp);
     return 1;
 }
@@ -1601,13 +1642,15 @@ blank_page(FILE *ofp)
     unsigned char	*plane;
     
     w = PageWidth - UpperLeftX - LowerRightX;
+    if (FastRes)
+	w *= 2;
     h = PageHeight - UpperLeftY - LowerRightY;
     bpl = (w + 7) / 8;
     switch (Model)
     {
     case MODEL_2300DL:		bpl16 = bpl; break;
     case MODEL_HP1020:		bpl16 = (bpl + 15) & ~15; break;
-    case MODEL_HP_PRO:		bpl16 = (bpl + 15) & ~15; break;
+    case MODEL_HP_PRO:		bpl16 = FastRes ? (bpl + 31) & ~31 : (bpl + 15) & ~15; break;
     case MODEL_HP_PRO_CP:	bpl16 = (bpl + 15) & ~15; break;
     default:			error(1, "Bad model %d\n", Model); break;
     }
@@ -1658,6 +1701,8 @@ pbm_pages(FILE *ifp, FILE *ofp)
 	UpperLeftX &= ~7;
 
 	w = rawW - UpperLeftX - LowerRightX;
+	if (FastRes)
+	    w *= 2;
 	h = rawH - UpperLeftY - LowerRightY;
 	bpl = (w + 7) / 8;
 	rightBpl = (rawW - UpperLeftX + 7) / 8;
@@ -1666,7 +1711,7 @@ pbm_pages(FILE *ifp, FILE *ofp)
 	{
 	case MODEL_2300DL:	bpl16 = bpl; break;
 	case MODEL_HP1020:	bpl16 = (bpl + 15) & ~15; break;
-	case MODEL_HP_PRO:	bpl16 = (bpl + 15) & ~15; break;
+	case MODEL_HP_PRO:	bpl16 = FastRes ? (bpl + 31) & ~31 : (bpl + 15) & ~15; break;
 	case MODEL_HP_PRO_CP:	bpl16 = (bpl + 15) & ~15; break;
 	default:		error(1, "Bad model %d\n", Model); break;
 	}
@@ -1675,9 +1720,15 @@ pbm_pages(FILE *ifp, FILE *ofp)
 	if (!buf)
 	    error(1, "Can't allocate page buffer\n");
 
-	rc = read_and_clip_image(buf, rawBpl, rightBpl, 8, bpl, h, bpl16, ifp);
-	if (rc == EOF)
-	    error(1, "Premature EOF(pbm) on input stream\n");
+	if (FastRes)
+	    read_gray_image(buf, rawW, w, h, bpl16, ifp);
+	else
+	{
+	    rc = read_and_clip_image(buf, rawBpl, rightBpl, 8,
+					bpl, h, bpl16, ifp);
+	    if (rc == EOF)
+		error(1, "Premature EOF(pbm) on input stream\n");
+	}
 
 	++PageNum;
 	if (Duplex == DMDUPLEX_LONGEDGE && even_page(PageNum))
@@ -1786,7 +1837,14 @@ do_one(FILE *in)
 	if (mode != 'P')
 	    error(1, "Not a pbm file!\n");
 	mode = getc(in);
-	if (mode == '4')
+	if (mode == '5' && (FastRes
+	    || (Model == MODEL_HP_PRO && Bpp == 1 && ResY == 600)))
+	{
+	    FastRes = 1;
+	    Bpp = 2;
+	    pbm_pages(in, stdout);
+	}
+	else if (mode == '4' && !FastRes)
 	    pbm_pages(in, stdout);
 	else
 	    error(1, "Not a pbmraw file!\n");
@@ -1885,11 +1943,6 @@ main(int argc, char *argv[])
     {
 	Bpp = ResX / 600;
 	ResX = 600;
-	if (Model == MODEL_HP_PRO && Bpp == 1 && ResY == 600)
-	{
-	    FastRes = 1;
-	    Bpp = 2;
-	}
 	if (SaveToner)
 	{
 	    SaveToner = 0;
