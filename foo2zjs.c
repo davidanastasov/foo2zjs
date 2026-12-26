@@ -377,6 +377,27 @@ rotate_bytes_180(unsigned char *sp, unsigned char *ep, unsigned char *mirror)
 	*sp = mirror[*sp];
 }
 
+/*
+ * After rotate_bytes_180 the padding at the end of each row is at its start.
+ * Move the image back to the left edge, or the back page prints off center.
+ */
+void
+shift_rows_left(unsigned char *buf, int bpl, int h, int bits)
+{
+    int	bytes = bits / 8;
+    int	x, y;
+
+    bits %= 8;
+    for (y = 0; y < h; ++y, buf += bpl)
+	for (x = 0; x < bpl; ++x)
+	{
+	    int	hi = x + bytes < bpl ? buf[x + bytes] : 0;
+	    int	lo = x + bytes + 1 < bpl ? buf[x + bytes + 1] : 0;
+
+	    buf[x] = (hi << bits) | (lo >> (8 - bits));
+	}
+}
+
 void
 debug(int level, char *fmt, ...)
 {
@@ -1685,8 +1706,13 @@ pbm_pages(FILE *ifp, FILE *ofp)
 
 	if (even_page(PageNum) && EvenPages)
 	{
+	    if (SeekIndex + 1 >= (int) (sizeof(SeekRec) / sizeof(SeekRec[0])))
+		error(1, "Too many pages for manual duplex\n");
 	    if (Duplex == DMDUPLEX_MANUALLONG)
+	    {
 		rotate_bytes_180(buf, buf + bpl16 * h - 1, Mirror1);
+		shift_rows_left(buf, bpl16, h, bpl16 * 8 - w);
+	    }
 	    SeekRec[SeekIndex].b = ftell(EvenPages);
 	    pbm_page(buf, w, h, EvenPages);
 	    SeekRec[SeekIndex].e = ftell(EvenPages);
@@ -1928,9 +1954,9 @@ main(int argc, char *argv[])
     }
 
     /*
-     *	Do manual duplex
+     *	Do manual duplex, unless there is no back side to print
      */
-    if (EvenPages)
+    if (EvenPages && PageNum > 1)
     {
 	DWORD	media;
 	int	rc;
@@ -1954,10 +1980,14 @@ main(int argc, char *argv[])
 		|| Model == MODEL_HP_PRO_CP)
 	    load_tray2(stdout);
 
-	fseek(EvenPages, SeekMedia, 0L);
-	media = be32(DMMEDIA_LETTERHEAD);
-	rc = fwrite(&media, 1, sizeof(DWORD), EvenPages);
-	if (rc == 0) error(1, "fwrite(10): rc == 0!\n");
+	// HP's driver sends only the pause to these
+	if (Model != MODEL_HP_PRO)
+	{
+	    fseek(EvenPages, SeekMedia, 0L);
+	    media = be32(DMMEDIA_LETTERHEAD);
+	    rc = fwrite(&media, 1, sizeof(DWORD), EvenPages);
+	    if (rc == 0) error(1, "fwrite(10): rc == 0!\n");
+	}
 
 	// Write even pages in reverse order
 	for (i = SeekIndex-1; i >= 0; --i)
