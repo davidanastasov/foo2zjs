@@ -41,34 +41,10 @@
 	<constraint sense="true">
 	    <make>HP</make> <model>LaserJet Pro P1102</model>
 	    <driver>foo2zjs-z2</driver>
-	    <arg_defval>ev/foo2zjs-Resolution-600x400</arg_defval>
+	    <arg_defval>ev/foo2zjs-Resolution-600x600</arg_defval>
 	</constraint>
     </constraints>
     <enum_vals>
-	<enum_val id="ev/foo2zjs-Resolution-600x400">
-	    <ev_longname> <en>600x400 dpi</en> </ev_longname>
-		<!-- HP's fast mode: a full 600x600 image, labelled 600x400 -->
-	    <ev_shortname> <en>600x400dpi</en> </ev_shortname>
-	    <ev_driverval>600x600 -g-sDEVICE=pgmraw</ev_driverval>
-	    <constraints>
-	        <constraint sense="false">
-	    	    <driver>foo2zjs</driver>
-	        </constraint>
-	        <constraint sense="false">
-	    	    <driver>foo2zjs-z1</driver>
-	        </constraint>
-	        <constraint sense="false">
-	    	    <driver>foo2zjs-z2</driver>
-	        </constraint>
-	        <constraint sense="false">
-	    	    <driver>foo2zjs-z3</driver>
-	        </constraint>
-	        <constraint sense="true">
-	    	    <make>HP</make> <model>LaserJet Pro P1102</model>
-	    	    <driver>foo2zjs-z2</driver>
-	        </constraint>
-	    </constraints>
-	</enum_val>
 	<enum_val id="ev/foo2zjs-Resolution-600x600">
 	    <ev_longname> <en>600x600 dpi</en> </ev_longname>
 		<!-- A multilingual <comments> block can appear here, too;
@@ -84,9 +60,6 @@
 	        </constraint>
 	        <constraint sense="false">
 	    	    <make>HP</make> <model>LaserJet Pro M12w</model>
-	        </constraint>
-	        <constraint sense="false">
-	    	    <make>HP</make> <model>LaserJet Pro P1102</model>
 	        </constraint>
 	        <constraint sense="false">
 	    	    <make>HP</make> <model>LaserJet Pro P1102w</model>
