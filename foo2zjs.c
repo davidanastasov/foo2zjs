@@ -88,6 +88,7 @@ int	Debug = 0;
 int	ResX = 1200;
 int	ResY = 600;
 int	Bpp = 1;
+int	FastRes = 0;	/* HP's fast 600 dpi mode: each dot sent as 2 bits, page labelled 600x400 */
 int	PaperCode = DMPAPER_LETTER;
 int	PageWidth = 1200 * 8.5;
 int	PageHeight = 600 * 11;
@@ -653,7 +654,7 @@ start_page(BIE_CHAIN **root, int nbie, FILE *ofp)
     item_uint32_write(ZJI_VIDEO_Y,             h,              ofp);
     item_uint32_write(ZJI_VIDEO_BPP,           Bpp,            ofp);
 
-    if (Model == MODEL_HP_PRO_CP)
+    if (Model == MODEL_HP_PRO_CP || FastRes)
 	item_uint32_write(ZJI_RASTER_X,        w,      ofp);
     else
 	item_uint32_write(ZJI_RASTER_X,        RealWidth,      ofp);
@@ -672,7 +673,7 @@ start_page(BIE_CHAIN **root, int nbie, FILE *ofp)
     }
     item_uint32_write(ZJI_NBIE,                nbie,           ofp);
     item_uint32_write(ZJI_RESOLUTION_X,        ResX,           ofp);
-    item_uint32_write(ZJI_RESOLUTION_Y,        ResY,           ofp);
+    item_uint32_write(ZJI_RESOLUTION_Y,        FastRes ? 400 : ResY, ofp);
     if (Model == MODEL_HP_PRO)
 	item_uint32_write(ZJI_RET,             1,     	       ofp);
     item_uint32_write(ZJI_DMDEFAULTSOURCE,     SourceCode,     ofp);
@@ -1226,6 +1227,20 @@ pbm_page(unsigned char *buf, int w, int h, FILE *ofp)
     Dots[3] = compute_image_dots(w, h, buf);
 
     *bitmaps = buf;
+    if (FastRes)
+    {
+	int	i, k, n = w / 8 * h;
+
+	*bitmaps = calloc(n, 2);
+	if (!*bitmaps)
+	    error(1, "Can't allocate page buffer\n");
+	for (i = 0; i < n; ++i)
+	    for (k = 0; k < 8; ++k)
+		if (buf[i] & (0x80 >> k))
+		    bitmaps[0][2*i + k/4] |= 0xc0 >> (k%4 * 2);
+	w *= 2;
+	RealWidth *= 2;
+    }
 
     debug(9, "w x h = %d x %d\n", w, h);
     jbg_enc_init(&se, w, h, 1, bitmaps, output_jbig, &chain);
@@ -1233,6 +1248,8 @@ pbm_page(unsigned char *buf, int w, int h, FILE *ofp)
 			JbgOptions[2], JbgOptions[3], JbgOptions[4]);
     jbg_enc_out(&se);
     jbg_enc_free(&se);
+    if (FastRes)
+	free(*bitmaps);
 
     write_page(&chain, NULL, NULL, NULL, ofp);
 
@@ -1868,6 +1885,11 @@ main(int argc, char *argv[])
     {
 	Bpp = ResX / 600;
 	ResX = 600;
+	if (Model == MODEL_HP_PRO && Bpp == 1 && ResY == 600)
+	{
+	    FastRes = 1;
+	    Bpp = 2;
+	}
 	if (SaveToner)
 	{
 	    SaveToner = 0;
