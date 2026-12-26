@@ -38,7 +38,7 @@
 *%pprRIP:        foomatic-rip other
 *ModelName:     "HP LaserJet Pro P1102"
 *ShortNickName: "HP Las.Jet Pro P1102 foo2zjs-z2"
-*NickName:      "HP LaserJet Pro P1102 Foomatic/foo2zjs-z2 (recommended)"
+*NickName:      "HP LaserJet Pro P1102 Foomatic/foo2zjs-z2 (FastRes 600)"
 *PSVersion:	"(3010.000) 550"
 *PSVersion:	"(3010.000) 651"
 *PSVersion:	"(3010.000) 652"
@@ -102,7 +102,7 @@
 *CloseUI: *Quality
 
 *FoomaticRIPOption Resolution: enum CmdLine A 130
-*FoomaticRIPOptionSetting Resolution=1200x600dpi: "-r1200x600 "
+*FoomaticRIPOptionSetting Resolution=600x600dpi: "-r600x600 "
 
 *OpenUI *PageSize/Page Size: PickOne
 *FoomaticRIPOption PageSize: enum CmdLine A
