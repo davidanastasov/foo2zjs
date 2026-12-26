@@ -349,7 +349,7 @@ case "$MEDIA" in
 263|labels|rough)		MEDIA=263;;	# -z0 labels, -z[12] rough
 265|labels)			MEDIA=265;;	# -z1, -z2
 267|envelope)			MEDIA=267;;	# -z1, -z2
-273|vellum)			MEDIA=267;;	# -z1, -z2
+273|vellum)			MEDIA=273;;	# -z1, -z2
 512|color)			MEDIA=512;;
 513|letterhead)			MEDIA=513;;	# -z1, -z2
 514|preprinted)			MEDIA=514;;	# -z1, -z2
