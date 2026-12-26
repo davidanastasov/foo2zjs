@@ -267,6 +267,18 @@
 *FoomaticRIPOptionSetting MediaType=Vellum: "-m273 "
 *CloseUI: *MediaType
 
+*OpenUI *Duplex/Duplex Printing: PickOne
+*FoomaticRIPOption Duplex: enum CmdLine A
+*OrderDependency: 210 AnySetup *Duplex
+*DefaultDuplex: None
+*Duplex DuplexNoTumble/Manual Long Edge (Standard): "%% FoomaticRIPOptionSetting: Duplex=DuplexNoTumble"
+*FoomaticRIPOptionSetting Duplex=DuplexNoTumble: "-d4 "
+*Duplex DuplexTumble/Manual Short Edge (Flip): "%% FoomaticRIPOptionSetting: Duplex=DuplexTumble"
+*FoomaticRIPOptionSetting Duplex=DuplexTumble: "-d5 "
+*Duplex None/Off: "%% FoomaticRIPOptionSetting: Duplex=None"
+*FoomaticRIPOptionSetting Duplex=None: "-d1 "
+*CloseUI: *Duplex
+
 *OpenUI *Density/Print Density: PickOne
 *FoomaticRIPOption Density: enum CmdLine A
 *OrderDependency: 150 AnySetup *Density

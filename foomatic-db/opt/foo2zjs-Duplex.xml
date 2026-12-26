@@ -46,9 +46,6 @@
 	    <make>HP</make> <model>LaserJet Pro M12w</model>
 	</constraint>
 	<constraint sense="false">
-	    <make>HP</make> <model>LaserJet Pro P1102</model>
-	</constraint>
-	<constraint sense="false">
 	    <make>HP</make> <model>LaserJet Pro P1102w</model>
 	</constraint>
 	<constraint sense="false">
@@ -74,23 +71,61 @@
 	    <ev_longname> <en>Long Edge (Standard)</en> </ev_longname>
 	    <ev_shortname> <en>DuplexNoTumble</en> </ev_shortname>
 	    <ev_driverval>2</ev_driverval>
+	    <constraints>
+	        <constraint sense="false">
+	    	    <make>HP</make> <model>LaserJet Pro P1102</model>
+	        </constraint>
+	    </constraints>
 	</enum_val>
 	<enum_val id="ev/foo2zjs-Duplex-3">
 	    <ev_longname> <en>Short Edge (Flip)</en> </ev_longname>
 	    <ev_shortname> <en>DuplexTumble</en> </ev_shortname>
 	    <ev_driverval>3</ev_driverval>
+	    <constraints>
+	        <constraint sense="false">
+	    	    <make>HP</make> <model>LaserJet Pro P1102</model>
+	        </constraint>
+	    </constraints>
 	</enum_val>
-<!--
 	<enum_val id="ev/foo2zjs-Duplex-4">
 	    <ev_longname> <en>Manual Long Edge (Standard)</en> </ev_longname>
-	    <ev_shortname> <en>ManualDuplexNoTumble</en> </ev_shortname>
+	    <ev_shortname> <en>DuplexNoTumble</en> </ev_shortname>
 	    <ev_driverval>4</ev_driverval>
+	    <constraints>
+	        <constraint sense="false">
+	    	    <driver>foo2zjs</driver>
+	        </constraint>
+	        <constraint sense="false">
+	    	    <driver>foo2zjs-z1</driver>
+	        </constraint>
+	        <constraint sense="false">
+	    	    <driver>foo2zjs-z2</driver>
+	        </constraint>
+	        <constraint sense="true">
+	    	    <make>HP</make> <model>LaserJet Pro P1102</model>
+	    	    <driver>foo2zjs-z2</driver>
+	        </constraint>
+	    </constraints>
 	</enum_val>
 	<enum_val id="ev/foo2zjs-Duplex-5">
 	    <ev_longname> <en>Manual Short Edge (Flip)</en> </ev_longname>
-	    <ev_shortname> <en>ManualDuplexTumble</en> </ev_shortname>
+	    <ev_shortname> <en>DuplexTumble</en> </ev_shortname>
 	    <ev_driverval>5</ev_driverval>
+	    <constraints>
+	        <constraint sense="false">
+	    	    <driver>foo2zjs</driver>
+	        </constraint>
+	        <constraint sense="false">
+	    	    <driver>foo2zjs-z1</driver>
+	        </constraint>
+	        <constraint sense="false">
+	    	    <driver>foo2zjs-z2</driver>
+	        </constraint>
+	        <constraint sense="true">
+	    	    <make>HP</make> <model>LaserJet Pro P1102</model>
+	    	    <driver>foo2zjs-z2</driver>
+	        </constraint>
+	    </constraints>
 	</enum_val>
--->
     </enum_vals>
 </option>
