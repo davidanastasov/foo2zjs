@@ -1,0 +1,15 @@
+[Unit]
+Description=Continue button for two-sided printing
+After=cups.service
+
+[Service]
+ExecStart=/usr/local/sbin/p1102-continue
+User=p1102-continue
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

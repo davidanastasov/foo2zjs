@@ -1,0 +1,103 @@
+#!/usr/bin/python3 -I
+"""CUPS backend for manual two-sided printing. Queue URI: duplex:usb://...
+
+Prints the fronts, then holds the job. When the job is released, CUPS runs it
+again and only the backs are printed. Everything else goes straight through.
+"""
+import os, re, shutil, signal, struct, subprocess, sys
+
+WAITING = '/var/lib/p1102-duplex'   # one file per job that waits for its backs
+HOLD = 3                            # CUPS_BACKEND_HOLD
+END_DOC, START_PAGE, PAUSE = 1, 2, 11
+EOJ = b'\x1b%-12345X@PJL EOJ\n\x1b%-12345X'
+
+
+def copy_side(src, out, backs):
+    """Copy the fronts or the backs from src to out. True if the job has both."""
+    buf = b''
+    while b'JZJZ' not in buf:
+        data = src.read1(65536)
+        buf += data
+        if not data or len(buf) > 1 << 20:      # not a ZjStream job
+            out.write(buf)
+            shutil.copyfileobj(src, out)
+            return False
+    at = buf.index(b'JZJZ') + 4
+    out.write(buf[:at])
+    buf = buf[at:]
+
+    def read(n):
+        nonlocal buf
+        data, buf = buf[:n], buf[n:]
+        return data + src.read(n - len(data))
+
+    page_seen = paused = False
+    while True:
+        head = read(16)
+        if len(head) < 16 or head[14:] != b'ZZ':    # cut off or unknown
+            out.write(head + buf)
+            shutil.copyfileobj(src, out)
+            return paused
+        size, kind = struct.unpack('>II', head[:8])
+        chunk = head + read(size - 16)
+        if kind == PAUSE and not paused:
+            paused = True
+            out.flush()
+            continue
+        if kind == END_DOC:
+            tail = buf + src.read()
+            # a second document in the same job goes with the backs
+            out.write(chunk + (EOJ if paused and not backs else tail))
+            return paused
+        page_seen |= kind == START_PAGE
+        if not page_seen or paused == backs:
+            out.write(chunk)
+
+
+def main():
+    if len(sys.argv) == 1:      # device discovery: nothing to offer
+        return 0
+    uri = os.environ['DEVICE_URI'].split(':', 1)[1]
+    backend = '/usr/lib/cups/backend/' + os.path.basename(uri.split(':')[0])
+    os.environ['DEVICE_URI'] = uri
+    args = [uri] + sys.argv[1:]
+    if len(sys.argv) > 6:       # raw file: nothing to split
+        os.execv(backend, args)
+
+    job, user, options = sys.argv[1], sys.argv[2], sys.argv[5]
+    uuid = re.search(r'job-uuid=(\S+)', options)
+    note = '%s\n%s\n' % (uuid and uuid[1], user)
+    waiting = os.path.join(WAITING, str(int(job)))
+    printing = waiting + '.printing'
+    backs = False
+    for path in waiting, printing:
+        if os.path.exists(path):
+            with open(path) as f:
+                backs |= f.read() == note
+    if backs and os.path.exists(waiting):
+        os.replace(waiting, printing)
+
+    child = subprocess.Popen(args, executable=backend, stdin=subprocess.PIPE, close_fds=False)
+    signal.signal(signal.SIGTERM, lambda *_: child.terminate())
+    try:
+        paused = copy_side(sys.stdin.buffer, child.stdin, backs)
+        child.stdin.close()
+    except BrokenPipeError:
+        return child.wait() or 1
+    status = child.wait()
+    if status:
+        return status if status > 0 else 1
+    if backs:
+        os.remove(printing)
+    elif paused:
+        with open(waiting + '.new', 'w') as f:
+            f.write(note)
+            os.fchmod(f.fileno(), 0o644)    # CUPS sets a private umask, the web page must read it
+        os.replace(waiting + '.new', waiting)
+        print('INFO: Put the printed sheets back in the tray, then press Continue.', file=sys.stderr)
+        return HOLD
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
